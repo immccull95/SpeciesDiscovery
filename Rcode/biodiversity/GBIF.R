@@ -93,21 +93,27 @@ plot(amphibians_aoi_pts, add=T)
 #writeVector(amphibians_peru_pts, filename='Biodiversity/GBIF/peru/amphibian_peru_pts.shp',
 #            overwrite=T)
 
-writeVector(amphibians_aoi_pts, filename='pilot/amphibian_pilot_pts.shp',
-            overwrite=T)
+#writeVector(amphibians_aoi_pts, filename='pilot/amphibian_pilot_pts.shp',
+#            overwrite=T)
+
+# if already run
+amphibian_pilot_pts <- vect("pilot/amphibian_pilot_pts.shp")
+amphibian_pilot_pts <- project(amphibian_pilot_pts, "EPSG:10603")
 
 # Fancier heatmap
 #  Create blank raster template
-r_template <- rast(countries_aoi, resolution=0.1)
+#r_template <- rast(countries_aoi_GLANCE, resolution=1000)
+# trying coarser to make more visible results
+r_template <- rast(countries_aoi_GLANCE, resolution=10000)
 
 # Count the points falling into each grid cell
-amphibian_heatmap_raster <- rasterize(amphibians_aoi_pts, r_template, fun='count')
+amphibian_heatmap_raster <- rasterize(amphibian_pilot_pts, r_template, fun='count')
 
 # Convert NA to 0 (0 = no records)
 amphibian_heatmap_raster <- ifel(is.na(amphibian_heatmap_raster), 0, amphibian_heatmap_raster)
 
 # Extract output by mask
-amphibian_heatmap_raster <- crop(amphibian_heatmap_raster, countries_aoi, mask=T)
+amphibian_heatmap_raster <- crop(amphibian_heatmap_raster, countries_aoi_GLANCE, mask=T)
 
 # Plot output
 plot(amphibian_heatmap_raster, 
@@ -119,17 +125,26 @@ hist(amphibian_heatmap_raster)
 summary(amphibian_heatmap_raster)
 
 # Reproject to GLANCE S America and export
-amphibian_heatmap_raster_GLANCE <- project(amphibian_heatmap_raster,
-                                            "EPSG:10603",
-                                            method='bilinear',
-                                            res=c(1000,1000),
-                                            filename='pilot/amphibian_records_pilot.tif',
-                                            overwrite=T)
+# amphibian_heatmap_raster_GLANCE <- project(amphibian_heatmap_raster,
+#                                             "EPSG:10603",
+#                                             method='bilinear',
+#                                             res=c(1000,1000),
+#                                             filename='pilot/amphibian_records_pilot.tif',
+#                                             overwrite=T)
+
+# updated: no need to reproject because already done
+#writeRaster(amphibian_heatmap_raster, 
+#            filename='pilot/amphibian_records_pilot_10km.tif',
+#            overwrite=T)
 
 ## Species richness heatmap
 # identify points in each grid cell
-bringtheheat <- amphibians_aoi %>%
-  mutate(cell_id = cellFromXY(r_template, cbind(decimalLongitude, decimalLatitude)))
+amphibian_df <- as.data.frame(amphibian_pilot_pts)
+coords <- as.data.frame(crds(amphibian_pilot_pts))
+amphibian_df$xCoord <- coords$x
+amphibian_df$yCoord <- coords$y
+bringtheheat <- amphibian_df %>%
+  mutate(cell_id = cellFromXY(r_template, cbind(xCoord, yCoord)))
 
 # Calculate species richness per unique cell ID
 amphibian_richness_data <- bringtheheat %>%
@@ -142,21 +157,26 @@ amphibian_richness_raster <- r_template
 amphibian_richness_raster[amphibian_richness_data$cell_id] <- amphibian_richness_data$species_richness
 
 # Extract output by mask
-amphibian_richness_raster <- crop(amphibian_richness_raster, countries_aoi, mask=T)
+amphibian_richness_raster <- crop(amphibian_richness_raster, countries_aoi_GLANCE, mask=T)
 
 # Species richness heatmap
 plot(amphibian_richness_raster, 
      col = rev(terrain.colors(50)), 
      main = "Amphibian Species Richness (GBIF)")
-plot(countries_aoi, lwd=1, add=T)
+plot(countries_aoi_GLANCE, lwd=1, add=T)
 
 # Reproject to GLANCE S America and export
-amphibian_richness_raster_GLANCE <- project(amphibian_richness_raster,
-                                            "EPSG:10603",
-                                            method='bilinear',
-                                            res=c(1000,1000),
-                                            filename='pilot/amphibian_richness_pilot.tif',
-                                            overwrite=T)
+#amphibian_richness_raster_GLANCE <- project(amphibian_richness_raster,
+#                                            "EPSG:10603",
+#                                            method='bilinear',
+#                                            res=c(1000,1000),
+#                                            filename='pilot/amphibian_richness_pilot.tif',
+#                                            overwrite=T)
+
+# update: export already reprojected data
+writeRaster(amphibian_richness_raster,
+            filename='pilot/amphibian_richness_pilot_10km.tif',
+            overwrite=T)
 
 #### Birds ####
 # Need to do this country by country because R crashes otherwise
@@ -540,13 +560,17 @@ plot(mammals_aoi_pts, add=T)
 #writeVector(mammals_peru_pts, filename='Biodiversity/GBIF/peru/mammals_peru_pts.shp',
 #            overwrite=T)
 
-writeVector(mammals_aoi_pts, filename='pilot/mammals_pilot_pts.shp',
-            overwrite=T)
+#writeVector(mammals_aoi_pts, filename='pilot/mammals_pilot_pts.shp',
+#            overwrite=T)
+
+# if already run
+mammal_pilot_pts <- vect("pilot/mammals_pilot_pts.shp")
+mammal_pilot_pts <- project(mammal_pilot_pts, "EPSG:10603")
 
 # crop to country boundary to exclude marine
-mammals_aoi_pts <- terra::intersect(mammals_aoi_pts, countries_aoi)
-plot(countries_aoi)
-plot(mammals_aoi_pts, add=T)
+mammals_aoi_pts <- terra::intersect(mammal_pilot_pts, countries_aoi_GLANCE)
+#plot(countries_aoi_GLANCE)
+#plot(mammals_aoi_pts, add=T)
 
 mammals_aoi_terrestrial <- as.data.frame(mammals_aoi_pts)
 
@@ -564,8 +588,8 @@ mammals_aoi_summary_terrestrial <- mammals_aoi_terrestrial %>%
 
 # Fancier heatmap
 #  Create blank raster template
-r_template <- rast(countries_aoi, resolution=0.1)
-
+#r_template <- rast(countries_aoi_GLANCE, resolution=1000)
+r_template <- rast(countries_aoi_GLANCE, resolution=10000)
 # Count the points falling into each grid cell
 mammal_heatmap_raster <- rasterize(mammals_aoi_pts, r_template, fun='count')
 
@@ -573,29 +597,38 @@ mammal_heatmap_raster <- rasterize(mammals_aoi_pts, r_template, fun='count')
 mammal_heatmap_raster <- ifel(is.na(mammal_heatmap_raster), 0, mammal_heatmap_raster)
 
 # Extract output by mask
-mammal_heatmap_raster <- crop(mammal_heatmap_raster, countries_aoi, mask=T)
+mammal_heatmap_raster <- crop(mammal_heatmap_raster, countries_aoi_GLANCE, mask=T)
 
 # Plot output
 plot(mammal_heatmap_raster, 
      col = rev(terrain.colors(50)), 
      main = "Mammal Record Density (GBIF)")
-plot(countries_aoi, lwd=1, add=T)
+plot(countries_aoi_GLANCE, lwd=1, add=T)
 
 hist(mammal_heatmap_raster)
 summary(mammal_heatmap_raster)
 
 # Reproject to GLANCE S America and export
-mammal_heatmap_raster_GLANCE <- project(mammal_heatmap_raster,
-                                        "EPSG:10603",
-                                        method='bilinear',
-                                        res=c(1000,1000),
-                                        filename='pilot/mammal_records_pilot.tif',
-                                        overwrite=T)
+#mammal_heatmap_raster_GLANCE <- project(mammal_heatmap_raster,
+#                                        "EPSG:10603",
+#                                        method='bilinear',
+#                                        res=c(1000,1000),
+#                                        filename='pilot/mammal_records_pilot.tif',
+#                                        overwrite=T)
+
+# updated without having to reproject
+writeRaster(mammal_heatmap_raster,
+            filename='pilot/mammal_records_pilot_10km.tif', overwrite=T)
+
 
 ## Species richness heatmap
 # identify points in each grid cell
-bringtheheat <- mammals_aoi %>%
-  mutate(cell_id = cellFromXY(r_template, cbind(decimalLongitude, decimalLatitude)))
+coords <- as.data.frame(crds(mammals_aoi_pts))
+mammals_aoi_terrestrial$xCoord <- coords$x
+mammals_aoi_terrestrial$yCoord <- coords$y
+
+bringtheheat <- mammals_aoi_terrestrial %>%
+  mutate(cell_id = cellFromXY(r_template, cbind(xCoord, yCoord)))
 
 # Calculate species richness per unique cell ID
 mammal_richness_data <- bringtheheat %>%
@@ -608,22 +641,25 @@ mammal_richness_raster <- r_template
 mammal_richness_raster[mammal_richness_data$cell_id] <- mammal_richness_data$species_richness
 
 # Extract output by mask
-mammal_richness_raster <- crop(mammal_richness_raster, countries_aoi, mask=T)
+mammal_richness_raster <- crop(mammal_richness_raster, countries_aoi_GLANCE, mask=T)
 
 # Species richness heatmap
 plot(mammal_richness_raster, 
      col = rev(terrain.colors(50)), 
      main = "Mammal Species Richness (GBIF)")
-plot(countries_aoi, lwd=1, add=T)
+plot(countries_aoi_GLANCE, lwd=1, add=T)
 
 # Reproject to GLANCE S America and export
-mammal_richness_raster_GLANCE <- project(mammal_richness_raster,
-                                         "EPSG:10603",
-                                         method='bilinear',
-                                         res=c(1000,1000),
-                                         filename='pilot/mammal_richness_pilot.tif',
-                                         overwrite=T)
+# mammal_richness_raster_GLANCE <- project(mammal_richness_raster,
+#                                          "EPSG:10603",
+#                                          method='bilinear',
+#                                          res=c(1000,1000),
+#                                          filename='pilot/mammal_richness_pilot.tif',
+#                                          overwrite=T)
 
+# update: export already reprojected data
+writeRaster(mammal_richness_raster, filename='pilot/mammal_richness_pilot_10km.tif',
+            overwrite=T)
 
 #### Insects ####
 # download_insects <- occ_download(
@@ -688,9 +724,12 @@ plot(insects_aoi_pts, add=T)
 writeVector(insects_aoi_pts, filename='pilot/insects_pilot_pts.shp',
             overwrite=T)
 
+# if already run
+insects_aoi_pts <- vect('pilot/insects_pilot_pts.shp')
+insects_aoi_pts <- project(insects_aoi_pts, "EPSG:10603")
 
 # crop to country boundary to exclude marine
-insects_aoi_pts <- terra::intersect(insects_aoi_pts, countries_aoi)
+insects_aoi_pts <- terra::intersect(insects_aoi_pts, countries_aoi_GLANCE)
 
 insects_aoi_terrestrial <- as.data.frame(insects_aoi_pts)
 
@@ -708,7 +747,7 @@ insects_aoi_summary_terrestrial <- insects_aoi_terrestrial %>%
 
 # Fancier heatmap
 #  Create blank raster template
-r_template <- rast(countries_aoi, resolution=0.1)
+r_template <- rast(countries_aoi_GLANCE, resolution=1000)
 
 # Count the points falling into each grid cell
 insect_heatmap_raster <- rasterize(insects_aoi_pts, r_template, fun='count')
@@ -717,29 +756,36 @@ insect_heatmap_raster <- rasterize(insects_aoi_pts, r_template, fun='count')
 insect_heatmap_raster <- ifel(is.na(insect_heatmap_raster), 0, insect_heatmap_raster)
 
 # Extract output by mask
-insect_heatmap_raster <- crop(insect_heatmap_raster, countries_aoi, mask=T)
+insect_heatmap_raster <- crop(insect_heatmap_raster, countries_aoi_GLANCE, mask=T)
 
 # Plot output
 plot(insect_heatmap_raster, 
      col = rev(terrain.colors(50)), 
      main = "Insect Record Density (GBIF)")
-plot(countries_aoi, lwd=1, add=T)
+plot(countries_aoi_GLANCE, lwd=1, add=T)
 
 hist(insect_heatmap_raster)
 summary(insect_heatmap_raster)
 
 # Reproject to GLANCE S America and export
-insect_heatmap_raster_GLANCE <- project(insect_heatmap_raster,
-                                        "EPSG:10603",
-                                        method='bilinear',
-                                        res=c(1000,1000),
-                                        filename='pilot/insect_records_pilot.tif',
-                                        overwrite=T)
+# insect_heatmap_raster_GLANCE <- project(insect_heatmap_raster,
+#                                         "EPSG:10603",
+#                                         method='bilinear',
+#                                         res=c(1000,1000),
+#                                         filename='pilot/insect_records_pilot.tif',
+#                                         overwrite=T)
+# Update: export already reprojected raster instead
+writeRaster(insect_heatmap_raster, filename='pilot/insect_records_pilot.tif',
+            overwrite=T)
 
 ## Species richness heatmap
 # identify points in each grid cell
-bringtheheat <- insects_aoi %>%
-  mutate(cell_id = cellFromXY(r_template, cbind(decimalLongitude, decimalLatitude)))
+coords <- as.data.frame(crds(insects_aoi_pts))
+insects_aoi_terrestrial$xCoord <- coords$x
+insects_aoi_terrestrial$yCoord <- coords$y
+
+bringtheheat <- insects_aoi_terrestrial %>%
+  mutate(cell_id = cellFromXY(r_template, cbind(xCoord, yCoord)))
 
 # Calculate species richness per unique cell ID
 insect_richness_data <- bringtheheat %>%
@@ -752,18 +798,21 @@ insect_richness_raster <- r_template
 insect_richness_raster[insect_richness_data$cell_id] <- insect_richness_data$species_richness
 
 # Extract output by mask
-insect_richness_raster <- crop(insect_richness_raster, countries_aoi, mask=T)
+insect_richness_raster <- crop(insect_richness_raster, countries_aoi_GLANCE, mask=T)
 
 # Species richness heatmap
 plot(insect_richness_raster, 
      col = rev(terrain.colors(50)), 
      main = "Insect Species Richness (GBIF)")
-plot(countries_aoi, lwd=1, add=T)
+plot(countries_aoi_GLANCE, lwd=1, add=T)
 
 # Reproject to GLANCE S America and export
-insect_richness_raster_GLANCE <- project(insect_richness_raster,
-                                         "EPSG:10603",
-                                         method='bilinear',
-                                         res=c(1000,1000),
-                                         filename='pilot/insect_richness_pilot.tif',
-                                         overwrite=T)
+# insect_richness_raster_GLANCE <- project(insect_richness_raster,
+#                                          "EPSG:10603",
+#                                          method='bilinear',
+#                                          res=c(1000,1000),
+#                                          filename='pilot/insect_richness_pilot.tif',
+#                                          overwrite=T)
+# Update: export already reprojected raster
+writeRaster(insect_richness_raster, filename='pilot/insect_richness_pilot.tif',
+            overwrite=T)
