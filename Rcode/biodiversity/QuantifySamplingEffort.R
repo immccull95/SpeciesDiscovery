@@ -927,3 +927,306 @@ insect_PA_KBA_summary[4,19] <- PAind_PER_pct
 
 #write.csv(insect_PA_KBA_summary, "insect_pilot_summary.csv",
 #          row.names=F)
+
+#### Reptiles ####
+# GBIF data (from GBIF.R)
+reptile_pts <- vect("reptile_pilot_pts.shp")
+
+reptile_records_heatmap <- rast("reptile_records_pilot_10km.tif")
+reptile_records_heatmap <- ifel(is.na(reptile_records_heatmap), 0, reptile_records_heatmap)
+reptile_records_heatmap <- crop(reptile_records_heatmap, countries_aoi_GLANCE, mask=T)
+
+plot(reptile_records_heatmap, 
+     col = rev(terrain.colors(50)), 
+     main = "reptile Record Density (GBIF)")
+plot(countries_aoi_GLANCE, lwd=1, add=T)
+
+# clip to countries of interest, ensure nothing in ocean
+reptile_pts <- terra::intersect(reptile_pts, countries_aoi)
+
+# reproject
+reptile_pts_GLANCE <- project(reptile_pts, "EPSG:10603")
+#plot(countries_aoi_GLANCE)
+#plot(reptile_pts_GLANCE, add=T, col='red')
+
+reptile_pts_GLANCE_post2000 <- subset(reptile_pts_GLANCE, reptile_pts_GLANCE$year >=2000)
+
+## Heatmap of records post 2000
+# raster template
+#r_template <- rast(countries_aoi_GLANCE, resolution=1000)
+r_template <- rast(countries_aoi_GLANCE, resolution=10000)
+
+reptile_records_heatmap_post2000 <- rasterize(reptile_pts_GLANCE_post2000, r_template, fun='count')
+
+# Convert NA to 0 (0 = no records) and crop
+reptile_records_heatmap_post2000 <- ifel(is.na(reptile_records_heatmap_post2000), 0, reptile_records_heatmap_post2000)
+reptile_records_heatmap_post2000 <- crop(reptile_records_heatmap_post2000, countries_aoi_GLANCE, mask=T)
+#writeRaster(reptile_records_heatmap_post2000, filename='reptile_records_pilot_post2000_10km.tif',
+#            overwrite=T)
+
+plot(reptile_records_heatmap_post2000, 
+     col = rev(terrain.colors(50)), 
+     main = "reptile Record Density (GBIF), 2000 and later")
+plot(countries_aoi_GLANCE, lwd=1, add=T)
+
+### Country by country observations analysis
+bolivia <- subset(countries_aoi_GLANCE, countries_aoi_GLANCE$COUNTRY=='Bolivia')
+colombia <- subset(countries_aoi_GLANCE, countries_aoi_GLANCE$COUNTRY=='Colombia')
+peru <- subset(countries_aoi_GLANCE, countries_aoi_GLANCE$COUNTRY=='Peru')
+ecuador <- subset(countries_aoi_GLANCE, countries_aoi_GLANCE$COUNTRY=='Ecuador')
+
+# Clip records heatmaps by country
+reptile_records_heatmap_BOL <- crop(reptile_records_heatmap, bolivia, mask=T)
+plot(reptile_records_heatmap_BOL)
+
+reptile_records_heatmap_COL <- crop(reptile_records_heatmap, colombia, mask=T)
+plot(reptile_records_heatmap_COL)
+
+reptile_records_heatmap_PER <- crop(reptile_records_heatmap, peru, mask=T)
+plot(reptile_records_heatmap_PER)
+
+reptile_records_heatmap_ECU <- crop(reptile_records_heatmap, ecuador, mask=T)
+plot(reptile_records_heatmap_ECU)
+
+# Clip post 2000 records heatmaps by country
+reptile_records_heatmap_post2000_BOL <- crop(reptile_records_heatmap_post2000, bolivia, mask=T)
+plot(reptile_records_heatmap_BOL)
+
+reptile_records_heatmap_post2000_COL <- crop(reptile_records_heatmap_post2000, colombia, mask=T)
+plot(reptile_records_heatmap_COL)
+
+reptile_records_heatmap_post2000_PER <- crop(reptile_records_heatmap_post2000, peru, mask=T)
+plot(reptile_records_heatmap_PER)
+
+reptile_records_heatmap_post2000_ECU <- crop(reptile_records_heatmap_post2000, ecuador, mask=T)
+plot(reptile_records_heatmap_ECU)
+
+## protected areas and KBAs
+# create empty data frame to store summary data
+reptile_PA_KBA_summary <- data.frame(Country=NA,
+                                     obs=NA,
+                                     obs_post2000=NA,
+                                     obs_post2000_pct=NA,
+                                     obs_PA=NA,
+                                     obs_PA_pct=NA,
+                                     obs_PA_post2000=NA,
+                                     obs_PA_post2000_pct=NA,
+                                     obs_KBA=NA,
+                                     obs_KBA_pct=NA,
+                                     obs_KBA_post2000=NA,
+                                     obs_KBA_post2000_pct=NA,
+                                     obs_PAind=NA,
+                                     obs_PAind_pct=NA,
+                                     obs_PAind_post2000=NA,
+                                     obs_PAind_post2000_pct=NA,
+                                     PA_pct_coverage=NA,
+                                     KBA_pct_coverage=NA,
+                                     PAind_pct_coverage=NA)
+
+# Bolivia
+# All protected areas
+reptile_BOL <- terra::intersect(reptile_pts_GLANCE, bolivia)
+reptile_BOL_post2000 <- subset(reptile_BOL, reptile_BOL$year >=2000)
+PA_BOL <- terra::intersect(wdpa, bolivia)
+PA_BOL_areasqkm <- sum(terra::expanse(aggregate(PA_BOL, dissolve=T), "km"))
+PA_BOL_pct <- PA_BOL_areasqkm/terra::expanse(bolivia, "km")
+reptile_BOL_PA <- terra::intersect(reptile_BOL, PA_BOL)
+reptile_BOL_PA_post2000 <- subset(reptile_BOL_PA, reptile_BOL_PA$year >= 2000)
+
+# KBAs
+KBA_BOL <- terra::intersect(terra::makeValid(KBA), bolivia)
+KBA_BOL_areasqkm <- sum(terra::expanse(aggregate(KBA_BOL, dissolve=T), "km"))
+KBA_BOL_pct <- KBA_BOL_areasqkm/terra::expanse(bolivia, "km")
+reptile_BOL_KBA <- terra::intersect(reptile_BOL, KBA_BOL)
+reptile_BOL_KBA_post2000 <- subset(reptile_BOL_KBA, reptile_BOL_KBA$year >= 2000)
+
+# Indigenous protected areas
+PAind_BOL <- terra::intersect(wdpa_indig, bolivia)
+#PAind_BOL_areasqkm <- if (nrow(PAind_BOL) == 0) {
+#  NA_real_
+#} else {
+#  sum(terra::expanse(terra::aggregate(PAind_BOL, dissolve = T), unit = "km"))
+#}
+PAind_BOL_areasqkm <- if (nrow(PAind_BOL) == 0) {
+  0
+} else {
+  sum(terra::expanse(terra::aggregate(PAind_BOL, dissolve = TRUE), unit = "km"))
+}
+
+PAind_BOL_pct <- PAind_BOL_areasqkm/terra::expanse(bolivia, "km")
+reptile_BOL_PAind <- terra::intersect(reptile_BOL, PAind_BOL)
+reptile_BOL_PAind_post2000 <- subset(reptile_BOL_PAind, reptile_BOL_PAind$year >= 2000)
+
+# populate country summary
+reptile_PA_KBA_summary[1,1] <- 'Bolivia'
+reptile_PA_KBA_summary[1,2] <- nrow(reptile_BOL)
+reptile_PA_KBA_summary[1,3] <- nrow(reptile_BOL_post2000)
+reptile_PA_KBA_summary[1,4] <- nrow(reptile_BOL_post2000)/nrow(reptile_BOL)
+reptile_PA_KBA_summary[1,5] <- nrow(reptile_BOL_PA)
+reptile_PA_KBA_summary[1,6] <- nrow(reptile_BOL_PA)/nrow(reptile_BOL)
+reptile_PA_KBA_summary[1,7] <- nrow(reptile_BOL_PA_post2000)
+reptile_PA_KBA_summary[1,8] <- nrow(reptile_BOL_PA_post2000)/nrow(reptile_BOL_post2000)
+reptile_PA_KBA_summary[1,9] <- nrow(reptile_BOL_KBA)
+reptile_PA_KBA_summary[1,10] <- nrow(reptile_BOL_KBA)/nrow(reptile_BOL)
+reptile_PA_KBA_summary[1,11] <- nrow(reptile_BOL_KBA_post2000)
+reptile_PA_KBA_summary[1,12] <- nrow(reptile_BOL_KBA_post2000)/nrow(reptile_BOL_post2000)
+reptile_PA_KBA_summary[1,13] <- nrow(reptile_BOL_PAind)
+reptile_PA_KBA_summary[1,14] <- nrow(reptile_BOL_PAind)/nrow(reptile_BOL)
+reptile_PA_KBA_summary[1,15] <- nrow(reptile_BOL_PAind_post2000)
+reptile_PA_KBA_summary[1,16] <- nrow(reptile_BOL_PAind_post2000)/nrow(reptile_BOL_post2000)
+reptile_PA_KBA_summary[1,17] <- PA_BOL_pct
+reptile_PA_KBA_summary[1,18] <- KBA_BOL_pct
+reptile_PA_KBA_summary[1,19] <- PAind_BOL_pct
+
+# Colombia
+# All protected areas
+reptile_COL <- terra::intersect(reptile_pts_GLANCE, colombia)
+reptile_COL_post2000 <- subset(reptile_COL, reptile_COL$year >=2000)
+PA_COL <- terra::intersect(wdpa, colombia)
+PA_COL_areasqkm <- sum(terra::expanse(aggregate(PA_COL, dissolve=T), "km"))
+PA_COL_pct <- PA_COL_areasqkm/terra::expanse(colombia, "km")
+reptile_COL_PA <- terra::intersect(reptile_COL, PA_COL)
+reptile_COL_PA_post2000 <- subset(reptile_COL_PA, reptile_COL_PA$year >= 2000)
+
+# KBAs
+KBA_COL <- terra::intersect(terra::makeValid(KBA), colombia)
+KBA_COL_areasqkm <- sum(terra::expanse(aggregate(KBA_COL, dissolve=T), "km"))
+KBA_COL_pct <- KBA_COL_areasqkm/terra::expanse(colombia, "km")
+reptile_COL_KBA <- terra::intersect(reptile_COL, KBA_COL)
+reptile_COL_KBA_post2000 <- subset(reptile_COL_KBA, reptile_COL_KBA$year >= 2000)
+
+# Indigenous protected areas
+PAind_COL <- terra::intersect(wdpa_indig, colombia)
+PAind_COL_areasqkm <- if (nrow(PAind_COL) == 0) {
+  0
+} else {
+  sum(terra::expanse(terra::aggregate(PAind_COL, dissolve = TRUE), unit = "km"))
+}
+
+PAind_COL_pct <- PAind_COL_areasqkm/terra::expanse(colombia, "km")
+reptile_COL_PAind <- terra::intersect(reptile_COL, PAind_COL)
+reptile_COL_PAind_post2000 <- subset(reptile_COL_PAind, reptile_COL_PAind$year >= 2000)
+
+# populate country summary
+reptile_PA_KBA_summary[2,1] <- 'Colombia'
+reptile_PA_KBA_summary[2,2] <- nrow(reptile_COL)
+reptile_PA_KBA_summary[2,3] <- nrow(reptile_COL_post2000)
+reptile_PA_KBA_summary[2,4] <- nrow(reptile_COL_post2000)/nrow(reptile_COL)
+reptile_PA_KBA_summary[2,5] <- nrow(reptile_COL_PA)
+reptile_PA_KBA_summary[2,6] <- nrow(reptile_COL_PA)/nrow(reptile_COL)
+reptile_PA_KBA_summary[2,7] <- nrow(reptile_COL_PA_post2000)
+reptile_PA_KBA_summary[2,8] <- nrow(reptile_COL_PA_post2000)/nrow(reptile_COL_post2000)
+reptile_PA_KBA_summary[2,9] <- nrow(reptile_COL_KBA)
+reptile_PA_KBA_summary[2,10] <- nrow(reptile_COL_KBA)/nrow(reptile_COL)
+reptile_PA_KBA_summary[2,11] <- nrow(reptile_COL_KBA_post2000)
+reptile_PA_KBA_summary[2,12] <- nrow(reptile_COL_KBA_post2000)/nrow(reptile_COL_post2000)
+reptile_PA_KBA_summary[2,13] <- nrow(reptile_COL_PAind)
+reptile_PA_KBA_summary[2,14] <- nrow(reptile_COL_PAind)/nrow(reptile_COL)
+reptile_PA_KBA_summary[2,15] <- nrow(reptile_COL_PAind_post2000)
+reptile_PA_KBA_summary[2,16] <- nrow(reptile_COL_PAind_post2000)/nrow(reptile_COL_post2000)
+reptile_PA_KBA_summary[2,17] <- PA_COL_pct
+reptile_PA_KBA_summary[2,18] <- KBA_COL_pct
+reptile_PA_KBA_summary[2,19] <- PAind_COL_pct
+
+# Ecuador
+# All protected areas
+reptile_ECU <- terra::intersect(reptile_pts_GLANCE, ecuador)
+reptile_ECU_post2000 <- subset(reptile_ECU, reptile_ECU$year >=2000)
+PA_ECU <- terra::intersect(wdpa, ecuador)
+PA_ECU_areasqkm <- sum(terra::expanse(aggregate(PA_ECU, dissolve=T), "km"))
+PA_ECU_pct <- PA_ECU_areasqkm/terra::expanse(ecuador, "km")
+reptile_ECU_PA <- terra::intersect(reptile_ECU, PA_ECU)
+reptile_ECU_PA_post2000 <- subset(reptile_ECU_PA, reptile_ECU_PA$year >= 2000)
+
+# KBAs
+KBA_ECU <- terra::intersect(terra::makeValid(KBA), ecuador)
+KBA_ECU_areasqkm <- sum(terra::expanse(aggregate(KBA_ECU, dissolve=T), "km"))
+KBA_ECU_pct <- KBA_ECU_areasqkm/terra::expanse(ecuador, "km")
+reptile_ECU_KBA <- terra::intersect(reptile_ECU, KBA_ECU)
+reptile_ECU_KBA_post2000 <- subset(reptile_ECU_KBA, reptile_ECU_KBA$year >= 2000)
+
+# Indigenous protected areas
+PAind_ECU <- terra::intersect(wdpa_indig, ecuador)
+PAind_ECU_areasqkm <- if (nrow(PAind_ECU) == 0) {
+  0
+} else {
+  sum(terra::expanse(terra::aggregate(PAind_ECU, dissolve = TRUE), unit = "km"))
+}
+
+PAind_ECU_pct <- PAind_ECU_areasqkm/terra::expanse(ecuador, "km")
+reptile_ECU_PAind <- terra::intersect(reptile_ECU, PAind_ECU)
+reptile_ECU_PAind_post2000 <- subset(reptile_ECU_PAind, reptile_ECU_PAind$year >= 2000)
+
+# populate country summary
+reptile_PA_KBA_summary[3,1] <- 'Ecuador'
+reptile_PA_KBA_summary[3,2] <- nrow(reptile_ECU)
+reptile_PA_KBA_summary[3,3] <- nrow(reptile_ECU_post2000)
+reptile_PA_KBA_summary[3,4] <- nrow(reptile_ECU_post2000)/nrow(reptile_ECU)
+reptile_PA_KBA_summary[3,5] <- nrow(reptile_ECU_PA)
+reptile_PA_KBA_summary[3,6] <- nrow(reptile_ECU_PA)/nrow(reptile_ECU)
+reptile_PA_KBA_summary[3,7] <- nrow(reptile_ECU_PA_post2000)
+reptile_PA_KBA_summary[3,8] <- nrow(reptile_ECU_PA_post2000)/nrow(reptile_ECU_post2000)
+reptile_PA_KBA_summary[3,9] <- nrow(reptile_ECU_KBA)
+reptile_PA_KBA_summary[3,10] <- nrow(reptile_ECU_KBA)/nrow(reptile_ECU)
+reptile_PA_KBA_summary[3,11] <- nrow(reptile_ECU_KBA_post2000)
+reptile_PA_KBA_summary[3,12] <- nrow(reptile_ECU_KBA_post2000)/nrow(reptile_ECU_post2000)
+reptile_PA_KBA_summary[3,13] <- nrow(reptile_ECU_PAind)
+reptile_PA_KBA_summary[3,14] <- nrow(reptile_ECU_PAind)/nrow(reptile_ECU)
+reptile_PA_KBA_summary[3,15] <- nrow(reptile_ECU_PAind_post2000)
+reptile_PA_KBA_summary[3,16] <- nrow(reptile_ECU_PAind_post2000)/nrow(reptile_ECU_post2000)
+reptile_PA_KBA_summary[3,17] <- PA_ECU_pct
+reptile_PA_KBA_summary[3,18] <- KBA_ECU_pct
+reptile_PA_KBA_summary[3,19] <- PAind_ECU_pct
+
+# Peru
+# All protected areas
+reptile_PER <- terra::intersect(reptile_pts_GLANCE, peru)
+reptile_PER_post2000 <- subset(reptile_PER, reptile_PER$year >=2000)
+PA_PER <- terra::intersect(wdpa, peru)
+PA_PER_areasqkm <- sum(terra::expanse(aggregate(PA_PER, dissolve=T), "km"))
+PA_PER_pct <- PA_PER_areasqkm/terra::expanse(peru, "km")
+reptile_PER_PA <- terra::intersect(reptile_PER, PA_PER)
+reptile_PER_PA_post2000 <- subset(reptile_PER_PA, reptile_PER_PA$year >= 2000)
+
+# KBAs
+KBA_PER <- terra::intersect(terra::makeValid(KBA), peru)
+KBA_PER_areasqkm <- sum(terra::expanse(aggregate(KBA_PER, dissolve=T), "km"))
+KBA_PER_pct <- KBA_PER_areasqkm/terra::expanse(peru, "km")
+reptile_PER_KBA <- terra::intersect(reptile_PER, KBA_PER)
+reptile_PER_KBA_post2000 <- subset(reptile_PER_KBA, reptile_PER_KBA$year >= 2000)
+
+# Indigenous protected areas
+PAind_PER <- terra::intersect(wdpa_indig, peru)
+PAind_PER_areasqkm <- if (nrow(PAind_PER) == 0) {
+  0
+} else {
+  sum(terra::expanse(terra::aggregate(PAind_PER, dissolve = TRUE), unit = "km"))
+}
+
+PAind_PER_pct <- PAind_PER_areasqkm/terra::expanse(peru, "km")
+reptile_PER_PAind <- terra::intersect(reptile_PER, PAind_PER)
+reptile_PER_PAind_post2000 <- subset(reptile_PER_PAind, reptile_PER_PAind$year >= 2000)
+
+# populate country summary
+reptile_PA_KBA_summary[4,1] <- 'Peru'
+reptile_PA_KBA_summary[4,2] <- nrow(reptile_PER)
+reptile_PA_KBA_summary[4,3] <- nrow(reptile_PER_post2000)
+reptile_PA_KBA_summary[4,4] <- nrow(reptile_PER_post2000)/nrow(reptile_PER)
+reptile_PA_KBA_summary[4,5] <- nrow(reptile_PER_PA)
+reptile_PA_KBA_summary[4,6] <- nrow(reptile_PER_PA)/nrow(reptile_PER)
+reptile_PA_KBA_summary[4,7] <- nrow(reptile_PER_PA_post2000)
+reptile_PA_KBA_summary[4,8] <- nrow(reptile_PER_PA_post2000)/nrow(reptile_PER_post2000)
+reptile_PA_KBA_summary[4,9] <- nrow(reptile_PER_KBA)
+reptile_PA_KBA_summary[4,10] <- nrow(reptile_PER_KBA)/nrow(reptile_PER)
+reptile_PA_KBA_summary[4,11] <- nrow(reptile_PER_KBA_post2000)
+reptile_PA_KBA_summary[4,12] <- nrow(reptile_PER_KBA_post2000)/nrow(reptile_PER_post2000)
+reptile_PA_KBA_summary[4,13] <- nrow(reptile_PER_PAind)
+reptile_PA_KBA_summary[4,14] <- nrow(reptile_PER_PAind)/nrow(reptile_PER)
+reptile_PA_KBA_summary[4,15] <- nrow(reptile_PER_PAind_post2000)
+reptile_PA_KBA_summary[4,16] <- nrow(reptile_PER_PAind_post2000)/nrow(reptile_PER_post2000)
+reptile_PA_KBA_summary[4,17] <- PA_PER_pct
+reptile_PA_KBA_summary[4,18] <- KBA_PER_pct
+reptile_PA_KBA_summary[4,19] <- PAind_PER_pct
+
+#write.csv(reptile_PA_KBA_summary, "reptile_pilot_summary.csv",
+#          row.names=F)

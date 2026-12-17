@@ -57,7 +57,7 @@ download_amphibians <- occ_download(
 # check status of request
 occ_download_wait(download_amphibians)
 
-# download CSV to your working directory
+# download CSV to working directory
 # and read into R as data frame
 amphibians_aoi <- occ_download_get(download_amphibians) |>
   occ_download_import()
@@ -816,3 +816,108 @@ plot(countries_aoi_GLANCE, lwd=1, add=T)
 # Update: export already reprojected raster
 writeRaster(insect_richness_raster, filename='pilot/insect_richness_pilot.tif',
             overwrite=T)
+
+
+#### Reptiles ####
+# order Squamata, Testudines, Crocodilia and Rhynchocephalia
+
+library(rgbif)
+
+# Resolve taxon keys (omit rank = "order" because GBIF indexes some of these as classes)
+reptile_taxa <- c("Squamata", "Testudines", "Crocodilia", "Rhynchocephalia")
+backbone_matches <- name_backbone_checklist(name = reptile_taxa, kingdom = "Animalia")
+
+# Inspect matches to verify usageKey and rank
+print(backbone_matches[, c("verbatim_name", "scientificName", "rank", "usageKey")])
+
+taxon_keys <- backbone_matches$usageKey
+
+# Submit an asynchronous bulk download request
+download_key <- occ_download(
+  pred_in("taxonKey", taxon_keys),
+  pred_or(pred("country", "EC"),
+          pred("country", "PE"),
+          pred("country", "BO"),
+          pred("country", "CO")),
+  pred("hasCoordinate", TRUE),
+  pred("hasGeospatialIssue", FALSE),
+  pred("occurrenceStatus", "PRESENT"),
+  user = user, pwd = pwd, email = email,
+  format = "SIMPLE_CSV")
+
+# Wait for GBIF to finish preparing the zip file, then download and import
+occ_download_wait(download_key)
+reptile_data <- occ_download_get(download_key, overwrite = T) %>%
+  occ_download_import()
+
+# download CSV to working directory
+# and read into R as data frame
+reptiles_aoi <- occ_download_get(reptile_data) |>
+  occ_download_import()
+
+reptiles_aoi <- reptile_data
+
+# remove records with blank in species
+reptiles_aoi <- reptiles_aoi[!is.na(reptiles_aoi$species) & reptiles_aoi$species != "", ]
+
+## Exploration
+# taxonomic summary table
+reptiles_aoi_summary <- reptiles_aoi %>%
+  summarize(nSpecies = n_distinct(species, na.rm=T),
+            nGenera = n_distinct(genus, na.rm=T),
+            nFamilies = n_distinct(family, na.rm=T),
+            nOrders = n_distinct(order, na.rm=T),
+            minYear = min(year, na.rm=T),
+            medianYear = median(year, na.rm=T),
+            meanYear = mean(year, na.rm=T),
+            maxYear = max(year, na.rm=T),
+            nRecords = n())%>%
+  as.data.frame()
+
+reptile_institutions <- as.data.frame(table(reptiles_aoi$institutionCode))
+reptile_institutions$pct <- reptile_institutions$Freq/sum(reptile_institutions$Freq)
+
+# map points
+reptiles_aoi_pts <- vect(
+  reptiles_aoi, 
+  geom = c("decimalLongitude", "decimalLatitude"), 
+  crs = "EPSG:4326")
+
+plot(countries_aoi)
+plot(reptiles_aoi_pts, add=T)
+
+#writeVector(reptiles_aoi_pts, filename='pilot/reptile_pilot_pts.shp',
+#            overwrite=T)
+
+# if already run
+reptile_pilot_pts <- vect("pilot/reptile_pilot_pts.shp")
+reptile_pilot_pts <- project(reptile_pilot_pts, "EPSG:10603")
+
+# Fancier heatmap
+#  Create blank raster template
+#r_template <- rast(countries_aoi_GLANCE, resolution=1000)
+# trying coarser to make more visible results
+r_template <- rast(countries_aoi_GLANCE, resolution=10000)
+
+# Count the points falling into each grid cell
+reptile_heatmap_raster <- rasterize(reptile_pilot_pts, r_template, fun='count')
+
+# Convert NA to 0 (0 = no records)
+reptile_heatmap_raster <- ifel(is.na(reptile_heatmap_raster), 0, reptile_heatmap_raster)
+
+# Extract output by mask
+reptile_heatmap_raster <- crop(reptile_heatmap_raster, countries_aoi_GLANCE, mask=T)
+
+# Plot output
+plot(reptile_heatmap_raster, 
+     col = rev(terrain.colors(50)), 
+     main = "reptile Record Density (GBIF)")
+plot(countries_aoi_GLANCE, lwd=1, add=T)
+
+hist(reptile_heatmap_raster)
+summary(reptile_heatmap_raster)
+
+#writeRaster(reptile_heatmap_raster, 
+#            filename='pilot/reptile_records_pilot_10km.tif',
+#            overwrite=T)
+
